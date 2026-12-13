@@ -54,7 +54,7 @@ async function firebaseStore(family, config) {
       // Only load the last 30 days of chore history to stay well inside the free tier.
       const q = k === 'log' ? fs.query(col(k), fs.where('at', '>', Date.now() - 30 * 864e5)) : col(k);
       fs.onSnapshot(q, snap => cb(snap.docs.map(d => ({ ...d.data(), id: d.id }))),
-        err => { console.error(err); toast('Sync problem: ' + (err.code || err.message)); });
+        err => { console.error(err); if (k !== 'members') toast('Sync problem: ' + (err.code || err.message)); });
     },
     async set(k, id, obj) { await fs.setDoc(fs.doc(col(k), id), obj); },
     async add(k, obj) { const r = await fs.addDoc(col(k), obj); return r.id; },
@@ -127,7 +127,7 @@ const DEFAULT_CHORES = [
 ];
 const EMOJIS = ['🐕', '🍖', '🐈', '🗑️', '🍽️', '🧺', '🧹', '🪴', '🛏️', '🚗', '📬', '🧽', '✅'];
 
-let store, state = { chores: [], groceries: [], log: [] }, openChore = null, booted = false;
+let store, state = { chores: [], groceries: [], log: [], members: [] }, openChore = null, booted = false;
 
 async function start() {
   if (!prefs.name || !prefs.family) return renderSetup();
@@ -152,6 +152,9 @@ async function start() {
     });
     store.subscribe('groceries', list => { state.groceries = list; render(); });
     store.subscribe('log', list => { state.log = list; render(); });
+    store.subscribe('members', list => { state.members = list; render(); });
+    // Register myself in the family list (ignored if the database doesn't allow it yet).
+    store.set('members', slug(prefs.name), { name: prefs.name, joinedAt: Date.now() }).catch(() => {});
     booted = true;
   }
   render();
@@ -166,15 +169,16 @@ function render() {
   const tab = prefs.tab;
   $app.innerHTML = `
     <header>
-      <h1>${tab === 'chores' ? 'Chores' : 'Groceries'}</h1>
+      <h1>${{ chores: 'Chores', schedule: 'Schedule', groceries: 'Groceries' }[tab] || 'Chores'}</h1>
       <button class="who" id="who">👤 ${esc(prefs.name)} · ${esc(prefs.family)}</button>
     </header>
     <main>
       ${store.demo ? '<div class="banner">Demo mode: saved on this phone only. Sharing turns on once Firebase is set up.</div>' : ''}
-      ${tab === 'chores' ? choresView() : groceriesView()}
+      ${tab === 'groceries' ? groceriesView() : tab === 'schedule' ? scheduleView() : choresView()}
     </main>
     <nav>
       <button data-tab="chores" class="${tab === 'chores' ? 'active' : ''}"><span>🐾</span>Chores</button>
+      <button data-tab="schedule" class="${tab === 'schedule' ? 'active' : ''}"><span>📅</span>Schedule</button>
       <button data-tab="groceries" class="${tab === 'groceries' ? 'active' : ''}"><span>🛒</span>Groceries${openCount() ? ` (${openCount()})` : ''}</button>
     </nav>`;
   bind();
@@ -185,22 +189,89 @@ function render() {
   }
 }
 
+const slug = n => n.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'x';
+const DAYS = [1, 2, 3, 4, 5, 6, 0]; // Monday first
+const dayName = (d, len = 'short') => new Date(2024, 0, 7 + d).toLocaleDateString([], { weekday: len });
+const todayIdx = () => new Date().getDay();
+const assignee = (c, d = todayIdx()) => (c.assign || {})[d] || '';
+
+// Everyone we know about: saved members, plus anyone seen in the lists.
+function people() {
+  const names = new Map();
+  const add = n => { n = (n || '').trim(); if (n && !names.has(n.toLowerCase())) names.set(n.toLowerCase(), n); };
+  state.members.filter(m => !m.removed).forEach(m => add(m.name));
+  add(prefs.name);
+  const removed = new Set(state.members.filter(m => m.removed).map(m => m.name.toLowerCase()));
+  state.log.forEach(l => !removed.has((l.by || '').toLowerCase()) && add(l.by));
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
+}
+
+let schedPick = null; // { chore, days: [..] } while choosing a person
+
+function scheduleView() {
+  const chores = [...state.chores].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const ppl = people();
+  const t = todayIdx();
+  const cards = chores.map(c => {
+    const picking = schedPick && schedPick.chore === c.id;
+    const chips = DAYS.map(d => {
+      const who = assignee(c, d);
+      const sel = picking && schedPick.days.includes(d);
+      return `<button class="day ${d === t ? 'now' : ''} ${sel ? 'sel' : ''}" data-day="${d}" data-chore="${esc(c.id)}">
+        <b>${esc(dayName(d).slice(0, 3))}</b><span>${who ? esc(who) : '–'}</span></button>`;
+    }).join('');
+    const allSel = picking && schedPick.days.length === 7;
+    return `
+      <div class="card sched">
+        <div class="sched-head"><span class="emoji">${esc(c.emoji || '✅')}</span><b>${esc(c.name)}</b>
+          <button class="btn ghost small ${allSel ? 'on' : ''}" data-week="${esc(c.id)}">Whole week</button></div>
+        <div class="days">${chips}</div>
+        ${picking ? `
+          <div class="pick">
+            <div class="pick-title">Who does ${schedPick.days.length === 7 ? 'it all week' : esc(schedPick.days.map(d => dayName(d, 'long')).join(', '))}?</div>
+            ${ppl.map(n => `<button class="btn small" data-assign="${esc(n)}">${esc(n)}</button>`).join('')}
+            <button class="btn ghost small" data-assign="">Nobody</button>
+            <button class="btn ghost small" id="pickcancel">Cancel</button>
+          </div>` : ''}
+      </div>`;
+  }).join('');
+  return `
+    <p class="hint-top">Tap a day (or <b>Whole week</b>) and pick who does it. The schedule repeats every week.</p>
+    ${cards || '<div class="empty">Add chores on the Chores tab first.</div>'}
+    <div class="section-title">Family</div>
+    <div class="card">${ppl.map(n => `
+      <div class="item"><div class="label">👤 ${esc(n)}${n === prefs.name ? ' (you)' : ''}</div>
+        ${n === prefs.name ? '' : `<button class="del" data-delmember="${esc(n)}" aria-label="Remove">×</button>`}</div>`).join('')}
+    </div>
+    <div class="addrow">
+      <input id="newmember" placeholder="Add someone, e.g. Alexia" autocomplete="off">
+      <button class="btn" id="addmember">Add</button>
+    </div>
+    <p class="hint-top">People also show up here by themselves when they open the app with your family code.</p>`;
+}
+
 const openCount = () => state.groceries.filter(g => !g.done).length;
 
 function choresView() {
   const chores = [...state.chores].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
   const logFor = id => state.log.filter(l => l.choreId === id).sort((a, b) => b.at - a.at);
+  const me = prefs.name.toLowerCase();
+  chores.sort((a, b) => (assignee(b).toLowerCase() === me) - (assignee(a).toLowerCase() === me));
   const items = chores.map(c => {
     const hist = logFor(c.id);
     const last = hist[0];
     const lastTxt = last ? `${esc(last.by)} · ${when(last.at)}` : 'Not done yet';
     const todayCount = hist.filter(h => isToday(h.at)).length;
+    const who = assignee(c);
+    const mine = who && who.toLowerCase() === prefs.name.toLowerCase();
+    const whoTxt = who ? `<div class="who-today ${mine ? 'mine' : ''}">${mine ? '⭐ Your job today' : `Today: ${esc(who)}`}${todayCount ? ' · done ✓' : ''}</div>` : '';
     return `
       <div class="card ${openChore === c.id ? 'open' : ''}">
         <div class="chore" data-open="${esc(c.id)}">
           <div class="emoji">${esc(c.emoji || '✅')}</div>
           <div class="info">
             <div class="name">${esc(c.name)}</div>
+            ${whoTxt}
             <div class="last ${isToday(last?.at) ? 'today' : ''}">${lastTxt}${todayCount > 1 ? ` · ${todayCount}× today` : ''}</div>
           </div>
           <button class="btn" data-done="${esc(c.id)}">Done ✓</button>
@@ -277,6 +348,42 @@ function bind() {
     await store.add('chores', { name, emoji: EMOJIS[newEmojiIdx], createdAt: Date.now() });
   };
   bindAdd('newchore', 'addchore', addChore);
+
+  // schedule
+  document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => {
+    const d = +b.dataset.day, id = b.dataset.chore;
+    if (!schedPick || schedPick.chore !== id || schedPick.days.length === 7) schedPick = { chore: id, days: [] };
+    schedPick.days = schedPick.days.includes(d) ? schedPick.days.filter(x => x !== d) : [...schedPick.days, d];
+    if (!schedPick.days.length) schedPick = null;
+    render();
+  });
+  document.querySelectorAll('[data-week]').forEach(b => b.onclick = () => {
+    schedPick = schedPick && schedPick.chore === b.dataset.week && schedPick.days.length === 7 ? null : { chore: b.dataset.week, days: [...DAYS] };
+    render();
+  });
+  document.querySelectorAll('[data-assign]').forEach(b => b.onclick = async () => {
+    const c = state.chores.find(x => x.id === schedPick.chore); if (!c) return;
+    const assign = { ...(c.assign || {}) };
+    schedPick.days.forEach(d => { assign[d] = b.dataset.assign; });
+    schedPick = null;
+    await store.update('chores', c.id, { assign });
+    toast('Schedule saved');
+  });
+  const pc = document.getElementById('pickcancel');
+  if (pc) pc.onclick = () => { schedPick = null; render(); };
+  const addMember = async () => {
+    const inp = document.getElementById('newmember');
+    const name = inp.value.trim(); if (!name) return;
+    inp.value = '';
+    try { await store.set('members', slug(name), { name, joinedAt: Date.now() }); toast(`${name} added`); }
+    catch { toast('Could not save: the database rules need the update I sent'); }
+  };
+  bindAdd('newmember', 'addmember', addMember);
+  document.querySelectorAll('[data-delmember]').forEach(b => b.onclick = async () => {
+    const name = b.dataset.delmember;
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Remove?'; return; }
+    await store.set('members', slug(name), { name, removed: true }).catch(() => toast('Could not remove'));
+  });
 
   // groceries
   const addItem = async () => {

@@ -4,7 +4,7 @@ service cloud.firestore {
     // Only people who know the family code can read/write that family's lists.
     match /families/{family}/{list}/{item} {
       allow read, write: if family.size() >= 6
-        && list in ['chores', 'groceries', 'log'];
+        && list in ['chores', 'groceries', 'log', 'members'];
     }
   }
 }
