@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Family Home</title>
-<meta name="theme-color" content="#2f6f5e">
+<meta name="theme-color" content="#24584b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Home">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -161,6 +161,78 @@
   .toast { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px;
     border-radius: 20px; font-size: 15px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; max-width: 90vw; text-align: center; }
   .toast.show { opacity: 1; }
+
+  /* ---------- v4 design pass ---------- */
+  :root { --brand: #24584b; --brand-2: #2f6f5e; --brand-soft: #e4efe9; --bg: #f3f1ec; }
+  body { padding-top: 0; }
+  .hero { display: block; max-width: none; margin: 0; padding: calc(14px + env(safe-area-inset-top)) 18px 18px;
+    background: linear-gradient(160deg, #24584b, #2f7564); color: #fff; border-radius: 0 0 26px 26px; margin-bottom: 14px; }
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 612px; margin: 0 auto; }
+  .hero h1 { font-size: 24px; line-height: 1.15; margin: 2px 0 0; color: #fff; }
+  .hero .eyebrow { color: rgba(255,255,255,.75); font-weight: 500; font-size: 14px; }
+  .hero .av.lg { box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+  .hero-sum { display: flex; align-items: center; gap: 16px; max-width: 612px; margin: 16px auto 0; }
+  .hero .ring { width: 62px; height: 62px; background: conic-gradient(#f2c66d calc(var(--p) * 1%), rgba(255,255,255,.18) 0); }
+  .hero .ring span { width: 50px; height: 50px; background: #2a6656; color: #fff; font-size: 14px; }
+  .stats { flex: 1; display: grid; grid-template-columns: auto auto minmax(0, 1.4fr); gap: 8px; }
+  .stats div { background: rgba(255,255,255,.12); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
+  .stats b { font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stats .meal-stat b { font-size: 15px; line-height: 1.6; }
+  .stats span { font-size: 12px; color: rgba(255,255,255,.75); }
+  .meal-stat { cursor: pointer; }
+  main { padding-top: 0; }
+
+  .card { border-radius: 18px; }
+  .group { font-size: 12px; letter-spacing: .02em; margin: 18px 6px 8px; }
+  .task { gap: 10px; padding: 12px 10px 12px 12px; }
+  .task.mine { background: #fffaf0; }
+  .task.mine .tile { box-shadow: inset 0 0 0 2px #f2c66d; }
+  .check { width: 28px; height: 28px; border-width: 2px; }
+  .tile { width: 40px; height: 40px; border-radius: 12px; background: #f1efe9; display: grid; place-items: center; font-size: 21px; flex: none; }
+  .task.done .tile { opacity: .5; }
+  .task .title { font-size: 16px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+  .task .sub { margin-top: 2px; }
+  .ok { color: var(--brand-2); font-weight: 500; }
+  .note { font-size: 12px; }
+  .chip { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; border-radius: 999px;
+    padding: 3px 10px 3px 3px; max-width: 108px; flex: none; min-height: 34px; }
+  .chip span { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip.me-chip { border-color: #f2c66d; background: #fff6df; }
+  .chip.nobody span { color: var(--muted); font-weight: 500; }
+  .av.sm { width: 26px; height: 26px; font-size: 12px; }
+  .task.compact { padding: 8px 10px 8px 12px; }
+  .task.compact .tile { width: 32px; height: 32px; font-size: 17px; border-radius: 10px; }
+  .task.compact .check { width: 24px; height: 24px; font-size: 13px; }
+  .task.compact .chip { padding: 2px; min-height: 0; }
+  .task.compact .title { font-size: 15px; font-weight: 500; white-space: nowrap; }
+
+  .daycard .dc-head { display: flex; align-items: center; gap: 12px; padding: 12px 12px 10px; border-bottom: 1px solid var(--line); }
+  .dc-date { width: 44px; height: 48px; border-radius: 12px; background: #f1efe9; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; }
+  .dc-date b { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .dc-date span { font-size: 19px; font-weight: 700; line-height: 1.1; }
+  .daycard.is-today .dc-date { background: var(--brand); color: #fff; }
+  .daycard.is-today .dc-date b { color: rgba(255,255,255,.8); }
+  .dc-meta { flex: 1; display: flex; flex-direction: column; }
+  .dc-meta span { font-size: 13px; color: var(--muted); }
+  .dc-meal { border: 0; background: #fbf3e2; color: #7a5312; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dc-meal.empty-meal { background: #f1efe9; color: var(--muted); font-weight: 500; }
+
+  .weeknav { background: #fff; border-radius: 16px; padding: 6px; box-shadow: var(--shadow); }
+  .seg { margin: 6px 0 2px; }
+  .meal .mday { width: 46px; height: 50px; border-radius: 12px; background: #f1efe9; justify-content: center; }
+  .meal.is-today .mday { background: var(--brand); }
+  .meal.is-today .mday b, .meal.is-today .mday span { color: #fff; }
+  .meal .mday span { font-size: 19px; line-height: 1.1; }
+
+  nav { padding-top: 2px; }
+  nav .ico { filter: none; opacity: 1; display: grid; place-items: center; height: 26px; }
+  nav button { color: #8b938f; }
+  nav button.active { color: var(--brand); }
+  nav button.active .ico { background: var(--brand-soft); border-radius: 999px; width: 56px; }
+  nav .ico i { right: 4px; }
+  .fab { background: var(--brand); box-shadow: 0 8px 20px rgba(36,88,75,.35); }
+  .btn { background: var(--brand); }
+  .banner { margin-top: 2px; }
 </style>
 </head>
 <body>

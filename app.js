@@ -242,13 +242,18 @@ function render() {
   const scroll = window.scrollY;
 
   const tab = prefs.tab;
-  const titles = { today: fmtDay(today()), week: 'Week', dinners: 'Dinners', groceries: 'Groceries' };
+  const hr = new Date().getHours();
+  const greet = `Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}, ${prefs.name}`;
+  const titles = { today: greet, week: 'This week', dinners: 'Dinner plan', groceries: 'Grocery list' };
   const nNew = newForMe().length;
   const openCount = state.groceries.filter(g => !g.done).length;
   $app.innerHTML = `
-    <header>
-      <div><div class="eyebrow">${tab === 'today' ? 'Today' : 'Family Home'}</div><h1>${esc(titles[tab])}</h1></div>
-      <button class="me" id="family-btn" aria-label="Family">${avatar(prefs.name, 'lg')}</button>
+    <header class="hero">
+      <div class="hero-top">
+        <div><div class="eyebrow">${esc(fmtDay(today()))}</div><h1>${esc(titles[tab])}</h1></div>
+        <button class="me" id="family-btn" aria-label="Family">${avatar(prefs.name, 'lg')}</button>
+      </div>
+      ${tab === 'today' ? heroSummary() : ''}
     </header>
     <main>
       ${store.demo ? '<div class="banner">Demo mode: saved on this phone only.</div>' : ''}
@@ -257,10 +262,10 @@ function render() {
     </main>
     ${tab === 'today' || tab === 'week' ? '<button class="fab" id="add-task" aria-label="New task">＋</button>' : ''}
     <nav>
-      ${navBtn('today', '☀️', 'Today', nNew)}
-      ${navBtn('week', '📅', 'Week')}
-      ${navBtn('dinners', '🍽️', 'Dinners')}
-      ${navBtn('groceries', '🛒', 'Groceries', openCount, true)}
+      ${navBtn('today', ICONS.today, 'Today', nNew)}
+      ${navBtn('week', ICONS.week, 'Week')}
+      ${navBtn('dinners', ICONS.dinners, 'Dinners')}
+      ${navBtn('groceries', ICONS.groceries, 'Groceries', openCount, true)}
     </nav>`;
   bind();
   if (typing && typing.id) {
@@ -269,29 +274,55 @@ function render() {
   }
   window.scrollTo(0, scroll);
 }
+const svg = d => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICONS = {
+  today: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  week: svg('<rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 14h3M13.5 14h3M7.5 17.5h3"/>'),
+  dinners: svg('<path d="M7 2.5v19M4 2.5v5.5a3 3 0 0 0 6 0V2.5M17.5 21.5V2.5c-2.5 1.2-3.5 4-3.5 7.5v3.5h3.5"/>'),
+  groceries: svg('<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.8l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.2L21 7.5H6.2"/>'),
+};
+
+function heroSummary() {
+  const k = today();
+  const all = tasksOn(k);
+  const doneCount = all.filter(t => doneOn(t, k)).length;
+  const pct = all.length ? Math.round(doneCount / all.length * 100) : 0;
+  const myLeft = all.filter(t => isMe(whoOn(t, k)) && !doneOn(t, k)).length;
+  const meal = state.meals.find(m => m.date === k);
+  const left = all.length - doneCount;
+  return `
+    <div class="hero-sum">
+      <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
+      <div class="stats">
+        <div><b>${left}</b><span>left today</span></div>
+        <div><b>${myLeft}</b><span>for you</span></div>
+        <div class="meal-stat" data-meal="${k}"><b>${meal?.meal ? esc(meal.meal) : '–'}</b><span>dinner</span></div>
+      </div>
+    </div>`;
+}
+
 const navBtn = (id, icon, label, n = 0, quiet = false) =>
   `<button data-tab="${id}" class="${prefs.tab === id ? 'active' : ''}"><span class="ico">${icon}${n ? `<i class="${quiet ? 'quiet' : ''}">${n}</i>` : ''}</span>${label}</button>`;
 
 // ----- task row -----
 
-function taskRow(t, k, { showDay = false } = {}) {
+function taskRow(t, k, { showDay = false, compact = false } = {}) {
   const who = whoOn(t, k);
   const done = doneOn(t, k);
   const future = k > today();
-  const sub = [
-    showDay ? relDay(k) : (repeatOf(t) === 'once' ? relDay(t.date) : repeatLabel(t)),
-    t.slot ? SLOTS[t.slot] : '',
-    done ? `Done by ${esc(done.by)} ${isMe(done.by) ? '' : ''}at ${fmtTime(done.at)}` : '',
-  ].filter(Boolean).join(' · ');
+  const sub = done
+    ? `<span class="ok">✓ ${esc(isMe(done.by) ? 'You' : done.by)} · ${fmtTime(done.at)}</span>`
+    : [showDay ? relDay(k) : (t.slot ? SLOTS[t.slot] : ''), repeatOf(t) === 'once' ? (showDay ? '' : relDay(t.date)) : repeatLabel(t)].filter(Boolean).join(' · ');
   return `
-    <div class="task ${done ? 'done' : ''} ${isMe(who) ? 'mine' : ''}">
+    <div class="task ${compact ? 'compact' : ''} ${done ? 'done' : ''} ${isMe(who) && !done ? 'mine' : ''}">
       <button class="check" data-check="${esc(t.id)}" data-date="${k}" ${future ? 'disabled' : ''} aria-label="Mark done">${done ? '✓' : ''}</button>
+      <div class="tile">${esc(t.emoji || '✅')}</div>
       <div class="body" data-edit="${esc(t.id)}">
-        <div class="title">${esc(t.emoji || '')} ${esc(t.name)}</div>
-        <div class="sub">${sub}${t.notes ? ' · 📝' : ''}</div>
+        <div class="title">${esc(t.name)}${t.notes ? ' <span class="note">📝</span>' : ''}</div>
+        ${compact && !done ? '' : `<div class="sub">${sub}</div>`}
       </div>
-      <button class="who" data-reassign="${esc(t.id)}" data-date="${k}" aria-label="Change who">
-        ${avatar(who)}<span class="wl">${who ? esc(isMe(who) ? 'Me' : who) : 'Anyone'}</span></button>
+      <button class="chip ${who ? '' : 'nobody'} ${isMe(who) ? 'me-chip' : ''}" data-reassign="${esc(t.id)}" data-date="${k}" aria-label="Change who">
+        ${avatar(who, 'sm')}${compact ? '' : `<span>${who ? esc(isMe(who) ? 'Me' : who) : 'Anyone'}</span>`}</button>
     </div>`;
 }
 
@@ -314,11 +345,6 @@ function todayView() {
   }).join('');
 
   return `
-    <div class="summary card">
-      <div class="ring" style="--p:${pct}"><span>${doneCount}/${all.length}</span></div>
-      <div><b>${all.length ? (doneCount === all.length ? 'All done for today 🎉' : `${all.length - doneCount} task${all.length - doneCount === 1 ? '' : 's'} left today`) : 'Nothing planned today'}</b>
-        <div class="sub">${myLeft ? `${myLeft} of them ${myLeft === 1 ? 'is' : 'are'} yours` : 'None left for you'}${meal?.meal ? ` · Dinner: ${esc(meal.meal)}` : ''}</div></div>
-    </div>
     ${fresh.length ? `
       <div class="card new">
         <div class="new-head"><b>📬 New for you</b><button class="btn small" id="seen">Got it</button></div>
@@ -351,10 +377,16 @@ function weekView() {
       const ts = tasksOn(k).filter(t => !mineOnly || isMe(whoOn(t, k)) || !whoOn(t, k));
       const meal = state.meals.find(m => m.date === k);
       return `
-        <div class="day-head ${k === today() ? 'is-today' : ''}"><b>${esc(fmtDay(k, { weekday: 'long' }))}</b> <span>${esc(fmtDay(k, { month: 'short', day: 'numeric' }))}</span></div>
-        <div class="card">
-          ${meal?.meal ? `<div class="meal-line" data-meal="${k}">🍽️ ${esc(meal.meal)}${meal.cook ? ` <span class="sub">· ${esc(meal.cook)} cooks</span>` : ''}</div>` : ''}
-          ${ts.map(t => taskRow(t, k)).join('') || '<div class="none">No tasks</div>'}
+        <div class="card daycard ${k === today() ? 'is-today' : ''}">
+          <div class="dc-head">
+            <div class="dc-date"><b>${esc(dayName(wd(k)).slice(0, 3))}</b><span>${parseKey(k).getDate()}</span></div>
+            <div class="dc-meta">
+              <b>${esc(relDay(k) === 'Today' || relDay(k) === 'Tomorrow' ? relDay(k) : fmtDay(k, { weekday: 'long' }))}</b>
+              <span>${ts.filter(t => doneOn(t, k)).length}/${ts.length} done</span>
+            </div>
+            <button class="dc-meal ${meal?.meal ? '' : 'empty-meal'}" data-meal="${k}">🍽️ ${meal?.meal ? esc(meal.meal) : 'Plan dinner'}</button>
+          </div>
+          ${ts.map(t => taskRow(t, k, { compact: true })).join('') || '<div class="none">Nothing planned</div>'}
         </div>`;
     }).join('')}`;
 }
