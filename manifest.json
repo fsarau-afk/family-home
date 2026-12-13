@@ -1,6 +1,6 @@
 {
   "name": "Family Home",
-  "short_name": "Home",
+  "short_name": "Family",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
