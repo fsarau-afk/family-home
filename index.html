@@ -233,6 +233,20 @@
   .fab { background: var(--brand); box-shadow: 0 8px 20px rgba(36,88,75,.35); }
   .btn { background: var(--brand); }
   .banner { margin-top: 2px; }
+
+  .av.icon { color: inherit; font-weight: 400; font-size: 17px; }
+  .av.lg.icon { font-size: 22px; }
+  .av.sm.icon { font-size: 15px; }
+  .av.xl { width: 72px; height: 72px; font-size: 40px; color: #fff; font-weight: 700; }
+  .pick-icon { position: relative; background: none; border: 0; padding: 0; }
+  .edit-dot { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: var(--shadow); font-size: 10px; display: grid; place-items: center; color: var(--muted); }
+  .icon-preview { display: flex; align-items: center; gap: 14px; margin: 8px 0; font-size: 18px; }
+  .icon-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+  .icon-grid button { aspect-ratio: 1; border: 1px solid var(--line); background: #fff; border-radius: 12px; font-size: 22px; padding: 0; }
+  .icon-grid button.sel { border: 2px solid var(--brand); background: var(--brand-soft); }
+  .color-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .color-row button { width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(0,0,0,.08); padding: 0; }
+  .color-row button.sel { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--brand); }
 </style>
 </head>
 <body>

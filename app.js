@@ -36,7 +36,7 @@ function demoStore(family) {
   return {
     demo: true,
     subscribe(k, cb) { (subs[k] ||= []).push(cb); cb(read(k)); },
-    async set(k, id, obj) { const a = read(k).filter(x => x.id !== id); a.push({ ...obj, id }); write(k, a); },
+    async set(k, id, obj, merge = false) { const old = read(k).find(x => x.id === id); const a = read(k).filter(x => x.id !== id); a.push({ ...(merge ? old : {}), ...obj, id }); write(k, a); },
     async add(k, obj) { const id = uid(); await this.set(k, id, obj); return id; },
     async update(k, id, patch) { write(k, read(k).map(x => x.id === id ? { ...x, ...patch } : x)); },
     async remove(k, id) { write(k, read(k).filter(x => x.id !== id)); },
@@ -63,7 +63,7 @@ async function firebaseStore(family, config) {
       fs.onSnapshot(q, snap => cb(snap.docs.map(d => ({ ...d.data(), id: d.id }))),
         err => { console.error(k, err); if (err.code === 'permission-denied') rulesProblem = true; render(); });
     },
-    async set(k, id, obj) { await fs.setDoc(fs.doc(col(k), id), obj); },
+    async set(k, id, obj, merge = false) { await fs.setDoc(fs.doc(col(k), id), obj, merge ? { merge: true } : undefined); },
     async add(k, obj) { const r = await fs.addDoc(col(k), obj); return r.id; },
     async update(k, id, patch) { await fs.updateDoc(fs.doc(col(k), id), patch); },
     async remove(k, id) { await fs.deleteDoc(fs.doc(col(k), id)); },
@@ -109,7 +109,10 @@ const same = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLow
 const isMe = n => same(n, prefs.name);
 
 const COLORS = ['#2f6f5e', '#b5562f', '#3d5a99', '#8a4f9e', '#b7791f', '#2c7a99', '#a33f5e', '#5b7a2a'];
+const memberOf = name => state.members.find(m => same(m.name, name) && !m.removed);
 function avatar(name, size = '') {
+  const m = name && memberOf(name);
+  if (m && m.icon) return `<span class="av icon ${size}" style="background:${esc(m.color || '#e4efe9')}" title="${esc(name)}">${esc(m.icon)}</span>`;
   if (!name) return `<span class="av none-av ${size}" title="Unassigned">?</span>`;
   let h = 0; for (const c of name.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return `<span class="av ${size}" style="background:${COLORS[h % COLORS.length]}" title="${esc(name)}">${esc(name.trim()[0].toUpperCase())}</span>`;
@@ -229,7 +232,7 @@ async function start() {
       render();
     });
     ['groceries', 'log', 'members', 'meals'].forEach(k => store.subscribe(k, list => { state[k] = list; render(); }));
-    store.set('members', slug(prefs.name), { name: prefs.name, joinedAt: Date.now() }).catch(() => {});
+    store.set('members', slug(prefs.name), { name: prefs.name, removed: false }, true).catch(() => {});
     booted = true;
   }
   render();
@@ -644,14 +647,49 @@ function mealSheet(k) {
   });
 }
 
+const ICON_CHOICES = ['🐶', '🐱', '🦊', '🐻', '🐼', '🐨', '🦁', '🐯', '🐸', '🐵', '🦄', '🐙', '🦖', '🐢', '🐝', '🦉',
+  '🐧', '🦋', '👾', '👽', '🤖', '👻', '🎃', '😎', '🤠', '🧙', '🦸', '🧜', '⚽', '🏀', '🎮', '🎸', '🌵', '🌈', '⭐', '🍕', '🍩', '🎄', '❄️', '🔥'];
+const BG_CHOICES = ['#e4efe9', '#fde2d4', '#dbe7fb', '#ece0f7', '#fff1c7', '#d7f0f5', '#f8dbe4', '#e3eed2', '#24584b', '#2b3a55'];
+
+function iconSheet(name) {
+  const m = memberOf(name) || {};
+  let icon = m.icon || '', color = m.color || BG_CHOICES[0];
+  const draw = () => openSheet(`
+    <h2>${isMe(name) ? 'Your icon' : `Icon for ${esc(name)}`}</h2>
+    <div class="icon-preview"><span class="av icon xl" style="background:${esc(color)}">${icon ? esc(icon) : esc(name[0].toUpperCase())}</span><b>${esc(name)}</b></div>
+    <label>Pick an icon</label>
+    <div class="icon-grid">${ICON_CHOICES.map(e => `<button data-ic="${e}" class="${e === icon ? 'sel' : ''}">${e}</button>`).join('')}</div>
+    <label>Background</label>
+    <div class="color-row">${BG_CHOICES.map(c => `<button data-bg="${c}" class="${c === color ? 'sel' : ''}" style="background:${c}" aria-label="Colour"></button>`).join('')}</div>
+    <div class="actions">
+      ${m.icon ? '<button class="btn ghost" id="ic-reset">Use letter</button>' : ''}
+      <button class="btn ghost" id="ic-cancel">Cancel</button>
+      <button class="btn" id="ic-save">Save</button>
+    </div>`, root => {
+    root.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => { icon = b.dataset.ic; draw(); });
+    root.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { color = b.dataset.bg; draw(); });
+    document.getElementById('ic-cancel').onclick = familySheet;
+    const save = async (ic, col) => {
+      try { await store.set('members', slug(name), { name, icon: ic, color: col, removed: false }, true); toast('Icon saved'); }
+      catch { toast('Could not save the icon'); }
+      familySheet();
+    };
+    document.getElementById('ic-save').onclick = () => { if (!icon) return toast('Pick an icon first'); save(icon, color); };
+    const r = document.getElementById('ic-reset');
+    if (r) r.onclick = () => save('', '');
+  });
+  draw();
+}
+
 function familySheet() {
   const link = `${location.origin}${location.pathname}?family=${encodeURIComponent(prefs.family)}`;
   openSheet(`
     <h2>Family</h2>
     <div class="people list">
       ${people().map(n => `
-        <div class="person">${avatar(n)}<span>${esc(n)}${isMe(n) ? ' (me)' : ''}</span>
-          ${isMe(n) ? '' : `<button class="del" data-delmember="${esc(n)}" aria-label="Remove">×</button>`}</div>`).join('')}
+        <div class="person"><button class="pick-icon" data-icon-for="${esc(n)}" aria-label="Change icon">${avatar(n)}<span class="edit-dot">✎</span></button>
+          <span>${esc(n)}${isMe(n) ? ' (me)' : ''}</span>
+          ${isMe(n) ? `<button class="btn ghost small" data-icon-for="${esc(n)}">My icon</button>` : `<button class="del" data-delmember="${esc(n)}" aria-label="Remove">×</button>`}</div>`).join('')}
     </div>
     <div class="addrow">
       <input id="newmember" placeholder="Add someone, e.g. Alexia" autocomplete="off">
@@ -670,7 +708,7 @@ function familySheet() {
       const inp = document.getElementById('newmember');
       const name = inp.value.trim(); if (!name) return;
       inp.value = '';
-      try { await store.set('members', slug(name), { name, joinedAt: Date.now() }); toast(`${name} added`); familySheet(); }
+      try { await store.set('members', slug(name), { name, removed: false, joinedAt: Date.now() }, true); toast(`${name} added`); familySheet(); }
       catch { toast('Could not save: the Firebase rules need the update Claude sent'); }
     };
     document.getElementById('addmember').onclick = add;
@@ -678,7 +716,7 @@ function familySheet() {
     document.querySelectorAll('[data-delmember]').forEach(b => b.onclick = async () => {
       const name = b.dataset.delmember;
       if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Remove?'; b.classList.add('sure'); return; }
-      await store.set('members', slug(name), { name, removed: true }).catch(() => toast('Could not remove'));
+      await store.set('members', slug(name), { name, removed: true }, true).catch(() => toast('Could not remove'));
       familySheet();
     });
     document.getElementById('invite').onclick = async () => {
@@ -689,6 +727,7 @@ function familySheet() {
       } catch { /* cancelled */ }
     };
     document.getElementById('profile').onclick = renderSetup;
+    document.querySelectorAll('[data-icon-for]').forEach(b => b.onclick = () => iconSheet(b.dataset.iconFor));
   });
 }
 
