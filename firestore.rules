@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only people who know the family code can read/write that family's lists.
+    match /families/{family}/{list}/{item} {
+      allow read, write: if family.size() >= 6
+        && list in ['chores', 'groceries', 'log'];
+    }
+  }
+}
