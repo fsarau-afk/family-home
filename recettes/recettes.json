@@ -1,0 +1,97 @@
+[
+  {
+    "id": "salade-cesar",
+    "titre": "Salade César (vinaigrette)",
+    "categorie": "Vinaigrettes",
+    "auteur": "Lucille Pépin",
+    "date": "2009-04-24",
+    "papier": "vert",
+    "temps": "",
+    "ingredients": [
+      ["1 c. à table", "de moutarde de Dijon"],
+      ["1", "échalote hachée finement"],
+      ["3 c. à table", "de vinaigre de vin"],
+      ["2 c. à table", "de persil"],
+      ["1", "jaune d’œuf"],
+      ["¾ tasse", "d’huile d’olive"],
+      ["1 c. à table", "de jus de citron"],
+      ["1", "gousse d’ail", "ajout à la main"]
+    ],
+    "methode": [],
+    "variante": "",
+    "photo": "photos/salade-cesar.jpg"
+  },
+  {
+    "id": "sauce-a-spaghetti",
+    "titre": "Sauce à spaghetti",
+    "categorie": "Sauces",
+    "auteur": "Lucille Pépin",
+    "date": "2009-09-24",
+    "papier": "rose",
+    "temps": "5 à 6 heures de cuisson",
+    "ingredients": [
+      ["2 c. à table", "de beurre"],
+      ["1 c. à table", "d’huile"],
+      ["½ lb", "de bœuf haché"],
+      ["½ lb", "de porc haché"],
+      ["½ lb", "de veau haché"],
+      ["1 boîte", "de crème tomates (20 onces)"],
+      ["1 boîte", "de tomates en morceaux"],
+      ["1 boîte", "de pâte de tomates (14 onces)"],
+      ["½ tasse", "de sauce Chili"],
+      ["2 à 4 c. à table", "de sauce H.P."],
+      ["2 c. à table", "de sauce Heinz 57"],
+      ["2 c. à table", "de sauce Worcestershire"],
+      ["Quelques gouttes", "de Tabasco"],
+      ["1 tasse", "d’oignons hachés"],
+      ["1 tasse", "de poireau coupé"],
+      ["1 tasse", "de céleri coupé"],
+      ["1 tasse", "de carottes râpées"],
+      ["1 tasse", "de piment coupé"],
+      ["4 à 5", "gousses d’ail"],
+      ["", "Sel, poivre, sucre (½ c. à thé)"],
+      ["2 à 4", "feuilles de laurier"],
+      ["1 c. à thé", "de sauge"],
+      ["1 c. à thé", "de thym"],
+      ["1 ½ c. à thé", "de marjolaine"],
+      ["½ c. à thé", "de poivre de Cayenne"],
+      ["¼ c. à thé", "d’allspice"]
+    ],
+    "methode": [
+      "Chauffer l’huile et saisir la viande.",
+      "Ajouter les légumes et le reste des ingrédients.",
+      "Cuire 5-6 heures sur la cuisinière ou dans la mijoteuse."
+    ],
+    "variante": "",
+    "photo": "photos/sauce-a-spaghetti.jpg"
+  },
+  {
+    "id": "pains-fourres",
+    "titre": "Pains fourrés",
+    "categorie": "Plats",
+    "auteur": "Lucille Pépin",
+    "date": "2009-02-03",
+    "papier": "blanc",
+    "temps": "30 minutes de cuisson",
+    "ingredients": [
+      ["2 livres", "de porc haché (ou moitié porc et bœuf)"],
+      ["2", "oignons hachés fin"],
+      ["2 branches", "de céleri haché fin"],
+      ["2 c. à thé", "de moutarde sèche"],
+      ["1 boîte", "de crème de poulet (soupe)"],
+      ["1 tasse", "de sauce Chili"],
+      ["1 tasse", "de ketchup rouge"],
+      ["", "Sel et poivre"]
+    ],
+    "aussi": "du beurre et des petits pains à salade",
+    "methode": [
+      "Faire revenir l’oignon et le céleri dans du beurre.",
+      "Ajouter la viande et faire rissoler.",
+      "Ajouter les autres ingrédients, saler et poivrer.",
+      "Cuire avec couvercle à feu très doux pendant 30 minutes.",
+      "Servir sur des petits pains à salade, coupés en deux au centre et évidés."
+    ],
+    "variante": "Ajouter du fromage cheddar ou mozzarella sur la viande et faire gratiner au four.",
+    "photo": "photos/pains-fourres.jpg"
+  }
+]

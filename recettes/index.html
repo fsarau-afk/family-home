@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Livre de recettes</title>
+<meta name="claude:search" content="Un livre de recettes familial en français, fait pour le cellulaire. On cherche par nom ou ingrédient, on ouvre une recette, on coche les ingrédients et on voit la photo de la feuille d'origine. Des feuilles de papier de couleur sur un fond rouge tomate. Recipe book, cookbook.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Grandstander:wght@600;700&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--bg:#a8231b;--on:#fff4ee;--ink:#1f1a2e;--pen:#2b3a9b}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#43100d}}
+:root[data-theme=dark]{--bg:#43100d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--on);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1040px;margin:auto;padding:28px 16px 64px}
+h1,h2,h3{font-family:Grandstander,"Comic Sans MS",cursive;line-height:1.08;margin:0;text-wrap:balance}
+h1:focus{outline:0}h1{font-size:clamp(36px,10vw,52px)}
+button,input,a{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--pen);outline-offset:3px}
+#accueil :focus-visible{outline-color:#fff}
+#q{width:100%;height:52px;margin:20px 0 12px;padding:0 18px;border:0;border-radius:26px;background:#fff;color:var(--ink)}
+#q::placeholder{color:#6a6476}
+#cats{display:flex;flex-wrap:wrap;gap:8px}
+#cats button{min-height:44px;padding:0 16px;border:2px solid currentColor;border-radius:22px;background:none;cursor:pointer}
+#cats [aria-pressed=true]{background:var(--on);color:#7d1610;border-color:var(--on);font-weight:600}
+.vert{--p:#b4d3ba}.rose{--p:#ecbfc3}.blanc{--p:#f7f6f3}.jaune{--p:#f3dd8c}.bleu{--p:#b5d3e8}
+#liste{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px;margin-top:28px}
+.feuille{background:var(--p);color:var(--ink);border-radius:3px;box-shadow:0 8px 0 #0003}
+a.feuille{display:flex;flex-direction:column;min-height:190px;padding:26px 22px 18px 52px;position:relative;text-decoration:none;transform:rotate(var(--r))}
+a.feuille::before{content:"";position:absolute;left:18px;top:0;bottom:0;width:16px;background:radial-gradient(circle,var(--bg) 7px,#0000 7.5px) 0 0/16px 33.33%}
+a.feuille h2{font-size:29px}
+a.feuille p{margin:10px 0 0}
+a.feuille .sig{margin-top:auto;padding-top:14px}
+.sig,.main{font-family:Caveat,cursive;font-size:25px;line-height:1.1;color:var(--pen)}
+#recette{padding:12px 0 56px}
+#recette.feuille{border-radius:0;box-shadow:none;min-height:100vh}
+.in{max-width:1000px;margin:auto;padding:0 18px}
+.barre{display:flex;justify-content:space-between;gap:8px;margin-bottom:20px}
+.b{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:22px;background:none;text-decoration:none;font-weight:600;cursor:pointer}
+.info{margin:12px 0 0}
+.cols{display:grid;gap:36px;margin-top:30px}
+@media(min-width:760px){.cols{grid-template-columns:1fr 1fr}}
+h3{font-size:25px;margin-bottom:10px}
+ul,ol{list-style:none;margin:0;padding:0}
+li label{display:flex;gap:14px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #1f1a2e33;cursor:pointer}
+li input{flex:none;width:24px;height:24px;margin:1px 0 0;accent-color:var(--pen)}
+li:has(:checked) span{text-decoration:line-through;opacity:.6}
+ol{counter-reset:n}
+ol li{counter-increment:n;display:flex;gap:14px;padding:10px 0;font-size:19px}
+ol li::before{content:counter(n);font:700 26px/1.1 Grandstander,cursive;color:var(--pen);width:22px;flex:none}
+.var{margin:20px 0 0;padding-top:16px;border-top:2px solid var(--ink)}
+summary{cursor:pointer;font-weight:600;padding:12px 0}
+details{margin-top:28px}
+img{display:block;width:100%;max-width:560px;height:auto}
+</style><link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#a8231b">
+<meta name="apple-mobile-web-app-title" content="Recettes">
+</head><body>
+<main id="accueil">
+<h1>Livre de recettes</h1>
+<input id="q" type="search" placeholder="Chercher une recette, un ingrédient" aria-label="Chercher une recette ou un ingrédient">
+<div id="cats"></div>
+<div id="liste"></div>
+<p id="vide" role="status">Chargement des recettes…</p>
+</main>
+<article id="recette" hidden></article>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const plat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/gi,'oe').replace(/’/g,"'").toLowerCase();
+const papiers=['vert','rose','blanc','jaune','bleu'];
+const papier=r=>papiers.includes(r.papier)?r.papier:'blanc';
+const date=d=>{const [y,m,j]=d.split('-').map(Number);return new Date(y,m-1,j).toLocaleDateString('fr-CA',{day:'numeric',month:'long',year:'numeric'})};
+const ing=i=>[i[0],i[1]].filter(Boolean).join(' ');
+const lire=id=>{try{return JSON.parse(localStorage['coche-'+id]||'[]')}catch{return[]}};
+const ecrire=(id,v)=>{try{localStorage['coche-'+id]=JSON.stringify(v)}catch{}};
+let R=[],cat='',haut=0;
+
+const filtre=()=>{
+  const mots=plat($('q').value).split(/\s+/).filter(Boolean);let n=0;
+  R.forEach((r,i)=>{
+    const t=plat([r.titre,r.categorie,r.auteur,...r.ingredients.map(ing)].join(' '));
+    const ok=(!cat||r.categorie===cat)&&mots.every(m=>t.includes(m));
+    $('liste').children[i].hidden=!ok;n+=ok;
+  });
+  $('vide').hidden=n>0;$('vide').textContent='Aucune recette trouvée. Essayez un autre mot.';
+};
+const accueil=()=>{
+  $('liste').innerHTML=R.map((r,i)=>`<a class="feuille ${papier(r)}" style="--r:${[-.8,.6,-.4][i%3]}deg" href="#${esc(r.id)}"><h2>${esc(r.titre)}</h2><p>${esc([r.categorie,r.ingredients.length+' ingrédients'].join(', '))}${r.temps?'<br>'+esc(r.temps):''}</p><p class="sig">${esc(r.auteur)}</p></a>`).join('');
+  const cs=['',...new Set(R.map(r=>r.categorie))];
+  $('cats').innerHTML=cs.map(c=>`<button type="button" data-c="${esc(c)}" aria-pressed="${c===cat}">${esc(c||'Toutes')}</button>`).join('');
+  filtre();
+};
+const texte=r=>[r.titre,'','Ingrédients',...r.ingredients.map(i=>'- '+ing(i)),...(r.aussi?['Prévoir aussi '+r.aussi+'.']:[]),...(r.methode.length?['','Méthode',...r.methode.map((m,i)=>i+1+'. '+m)]:[]),...(r.variante?['','Variante : '+r.variante]:[]),'',r.auteur].join('\n');
+const vue=()=>{
+  const r=R.find(r=>r.id===location.hash.slice(1)),a=$('recette');
+  if(r&&a.hidden)haut=scrollY;
+  $('accueil').hidden=!!r;a.hidden=!r;
+  if(!r){a.innerHTML='';scrollTo(0,haut);return}
+  const c=lire(r.id);
+  a.className='feuille '+papier(r);
+  a.innerHTML=`<div class="in"><div class="barre"><a class="b" href="#">Toutes les recettes</a><button class="b" id="copier" type="button">Copier</button></div>
+<h1 tabindex="-1">${esc(r.titre)}</h1>
+<p class="info">${esc([r.categorie,r.temps].filter(Boolean).join(', '))}</p>
+<div class="cols"><section><h3>Ingrédients</h3><ul>${r.ingredients.map((i,n)=>`<li><label><input type="checkbox" id="i${n}" data-t="${esc(ing(i))}" ${c.includes(ing(i))?'checked':''}><span><b>${esc(i[0])}</b> ${esc(i[1])}${i[2]?` <span class="main">(${esc(i[2])})</span>`:''}</span></label></li>`).join('')}</ul>
+${r.aussi?`<p>Prévoir aussi ${esc(r.aussi)}.</p>`:''}<p><button class="b" id="decocher" type="button">Tout décocher</button></p></section>
+<section><h3>Méthode</h3>${r.methode.length?`<ol>${r.methode.map(m=>`<li>${esc(m)}</li>`).join('')}</ol>`:'<p>La feuille d’origine donne seulement les ingrédients.</p>'}
+${r.variante?`<p class="var"><b>Variante :</b> ${esc(r.variante)}</p>`:''}
+<p class="sig">${esc(r.auteur)}, ${esc(date(r.date))}</p>
+${r.photo?`<details><summary>Voir la feuille d’origine</summary><img loading="lazy" src="${esc(r.photo)}" alt="Photo de la feuille d’origine : ${esc(r.titre)}"></details>`:''}</section></div></div>`;
+  const boites=[...a.querySelectorAll('input')];
+  a.onchange=()=>ecrire(r.id,boites.filter(b=>b.checked).map(b=>b.dataset.t));
+  $('decocher').onclick=()=>{boites.forEach(b=>b.checked=false);ecrire(r.id,[])};
+  $('copier').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(texte(r));b.textContent='Copié'}catch{b.textContent='Copie impossible'}setTimeout(()=>b.textContent='Copier',2000)};
+  scrollTo(0,0);a.querySelector('h1').focus({preventScroll:true});
+};
+$('q').oninput=filtre;
+$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.c;for(const x of $('cats').children)x.setAttribute('aria-pressed',x===b);filtre()};
+addEventListener('hashchange',vue);
+fetch('recettes.json').then(r=>{if(!r.ok)throw r.status;return r.json()}).then(d=>{R=d.sort((a,b)=>a.titre.localeCompare(b.titre,'fr'));accueil();vue()}).catch(()=>{$('vide').textContent='Les recettes n’ont pas pu être chargées. Rechargez la page.'});
+}
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+</body></html>
